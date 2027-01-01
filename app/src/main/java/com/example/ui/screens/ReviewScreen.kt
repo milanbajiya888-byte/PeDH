@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -199,226 +201,126 @@ fun ReviewScreen(
             }
         }
     ) { padding ->
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SecondaryTabRow(
-                selectedTabIndex = uiState.reviewTab,
-                containerColor = MaterialTheme.colorScheme.surface
-            ) {
-                Tab(
-                    selected = uiState.reviewTab == 0,
-                    onClick = { onSelectTab(0) },
-                    modifier = Modifier.testTag("review_tab_preview"),
-                    text = { Text("PDF Preview") },
-                    icon = { Icon(Icons.Rounded.Draw, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = uiState.reviewTab == 1,
-                    onClick = { onSelectTab(1) },
-                    modifier = Modifier.testTag("review_tab_list"),
-                    text = { Text("Detected (${uiState.detections.size})") },
-                    icon = { Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-            }
-
-            // Show warnings banner if any OCR/scan/attachment warnings exist
+            val isWideScreen = maxWidth >= 840.dp
             val warnings = session?.warnings.orEmpty()
-            if (warnings.isNotEmpty()) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    color = WarnAmber.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, WarnAmber.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (warnings.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        color = WarnAmber.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, WarnAmber.copy(alpha = 0.35f))
                     ) {
-                        Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = WarnAmber, modifier = Modifier.size(18.dp))
-                        Text(
-                            text = "${warnings.size} notice(s): ${warnings.first()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = WarnAmber, modifier = Modifier.size(18.dp))
+                            Text(
+                                text = "${warnings.size} notice(s): ${warnings.first()}",
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
-            }
 
-            if (uiState.reviewTab == 0) {
-                // ---- PREVIEW TAB ----
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    // Page Switcher & Manual Draw Toggle
+                if (isWideScreen) {
+                    // ---- PC / TABLET / CHROMEOS SPLIT-PANE REDACTION STUDIO ----
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { onSelectPage(uiState.selectedPageIndex - 1) },
-                                enabled = uiState.selectedPageIndex > 0,
-                                modifier = Modifier.testTag("prev_page_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.NavigateBefore, contentDescription = "Previous page")
-                            }
-                            Text(
-                                text = "Page ${uiState.selectedPageIndex + 1} / $totalPages",
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                            IconButton(
-                                onClick = { onSelectPage(uiState.selectedPageIndex + 1) },
-                                enabled = uiState.selectedPageIndex < totalPages - 1,
-                                modifier = Modifier.testTag("next_page_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.NavigateNext, contentDescription = "Next page")
-                            }
-                        }
-
-                        FilterChip(
-                            selected = uiState.isManualDrawMode,
-                            onClick = onToggleManualDraw,
-                            modifier = Modifier.testTag("manual_draw_toggle"),
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = if (uiState.isManualDrawMode) Icons.Rounded.Close else Icons.Rounded.AddBox,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            label = {
-                                Text(if (uiState.isManualDrawMode) "Done Drawing" else "Draw Box")
-                            }
-                        )
-                    }
-
-                    PdfPagePreviewCanvas(
-                        bitmap = uiState.previewBitmap,
-                        isLoading = uiState.isLoadingPreview,
-                        pageDetections = pageDetections,
-                        isDrawMode = uiState.isManualDrawMode,
-                        onToggleDetection = onToggleDetection,
-                        onAddManualRect = onAddManualRect,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                    )
-
-                    Text(
-                        text = if (uiState.isManualDrawMode) {
-                            "Manual Mode: drag across any photo, signature, or missed text to add a black redaction box."
-                        } else {
-                            "Tap any colored box to toggle selection. Pinch to zoom. ${pageDetections.count { it.isSelected }} active on this page."
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 4.dp)
-                    )
-                }
-            } else {
-                // ---- DETECTED LIST TAB ----
-                Column(modifier = Modifier.fillMaxSize()) {
-                    // Category Filter Chips
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        FilterChip(
-                            selected = uiState.activeCategoryFilter == null,
-                            onClick = { onSetCategoryFilter(null) },
-                            label = { Text("All (${uiState.detections.size})") }
-                        )
-                        PiiCategory.entries.forEach { cat ->
-                            val count = uiState.detections.count { it.category == cat }
-                            if (count > 0) {
-                                FilterChip(
-                                    selected = uiState.activeCategoryFilter == cat,
-                                    onClick = {
-                                        onSetCategoryFilter(if (uiState.activeCategoryFilter == cat) null else cat)
-                                    },
-                                    label = { Text("${cat.shortName} ($count)") }
-                                )
-                            }
-                        }
-                    }
-
-                    // Bulk Select / Deselect Controls
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val activeCat = uiState.activeCategoryFilter
-                        OutlinedButton(
-                            onClick = {
-                                if (activeCat == null) onSetAllSelection(true)
-                                else onSetCategorySelection(activeCat, true)
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(if (activeCat == null) "Select All" else "Select ${activeCat.shortName}", maxLines = 1)
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                if (activeCat == null) onSetAllSelection(false)
-                                else onSetCategorySelection(activeCat, false)
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(if (activeCat == null) "Deselect All" else "Clear ${activeCat.shortName}", maxLines = 1)
-                        }
-                    }
-
-                    if (filteredList.isEmpty()) {
-                        Box(
+                        ReviewPreviewPane(
+                            uiState = uiState,
+                            totalPages = totalPages,
+                            pageDetections = pageDetections,
+                            onSelectPage = onSelectPage,
+                            onToggleManualDraw = onToggleManualDraw,
+                            onToggleDetection = onToggleDetection,
+                            onAddManualRect = onAddManualRect,
                             modifier = Modifier
+                                .weight(1.35f)
                                 .fillMaxSize()
-                                .padding(24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "No detections in this category. Use Draw Box in Preview or Add Manual Term to mark regions manually.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        )
+                        VerticalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                        ReviewDetectionsListPane(
+                            uiState = uiState,
+                            filteredList = filteredList,
+                            onSetCategoryFilter = onSetCategoryFilter,
+                            onSetCategorySelection = onSetCategorySelection,
+                            onSetAllSelection = onSetAllSelection,
+                            onToggleDetection = onToggleDetection,
+                            onJumpToPage = { pageIdx -> onSelectPage(pageIdx) },
+                            onRemoveDetection = onRemoveDetection,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxSize()
+                        )
+                    }
+                } else {
+                    // ---- PHONE TABBED LAYOUT ----
+                    SecondaryTabRow(
+                        selectedTabIndex = uiState.reviewTab,
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        Tab(
+                            selected = uiState.reviewTab == 0,
+                            onClick = { onSelectTab(0) },
+                            modifier = Modifier.testTag("review_tab_preview"),
+                            text = { Text("PDF Preview") },
+                            icon = { Icon(Icons.Rounded.Draw, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                        Tab(
+                            selected = uiState.reviewTab == 1,
+                            onClick = { onSelectTab(1) },
+                            modifier = Modifier.testTag("review_tab_list"),
+                            text = { Text("Detected (${uiState.detections.size})") },
+                            icon = { Icon(Icons.Rounded.Checklist, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                        )
+                    }
+
+                    if (uiState.reviewTab == 0) {
+                        ReviewPreviewPane(
+                            uiState = uiState,
+                            totalPages = totalPages,
+                            pageDetections = pageDetections,
+                            onSelectPage = onSelectPage,
+                            onToggleManualDraw = onToggleManualDraw,
+                            onToggleDetection = onToggleDetection,
+                            onAddManualRect = onAddManualRect,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
                     } else {
-                        LazyColumn(
-                            contentPadding = PaddingValues(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filteredList, key = { it.id }) { det ->
-                                DetectionItemCard(
-                                    detection = det,
-                                    masked = uiState.settings.maskTextInReview,
-                                    onToggle = { onToggleDetection(det.id) },
-                                    onJumpToPage = {
-                                        onSelectPage(det.pageIndex)
-                                        onSelectTab(0)
-                                    },
-                                    onRemove = { onRemoveDetection(det.id) }
-                                )
-                            }
-                        }
+                        ReviewDetectionsListPane(
+                            uiState = uiState,
+                            filteredList = filteredList,
+                            onSetCategoryFilter = onSetCategoryFilter,
+                            onSetCategorySelection = onSetCategorySelection,
+                            onSetAllSelection = onSetAllSelection,
+                            onToggleDetection = onToggleDetection,
+                            onJumpToPage = { pageIdx ->
+                                onSelectPage(pageIdx)
+                                onSelectTab(0)
+                            },
+                            onRemoveDetection = onRemoveDetection,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                        )
                     }
                 }
             }
@@ -496,6 +398,189 @@ fun ReviewScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun ReviewPreviewPane(
+    uiState: MainUiState,
+    totalPages: Int,
+    pageDetections: List<PiiDetection>,
+    onSelectPage: (Int) -> Unit,
+    onToggleManualDraw: () -> Unit,
+    onToggleDetection: (String) -> Unit,
+    onAddManualRect: (NormalizedRect) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { onSelectPage(uiState.selectedPageIndex - 1) },
+                    enabled = uiState.selectedPageIndex > 0,
+                    modifier = Modifier.testTag("prev_page_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.NavigateBefore, contentDescription = "Previous page")
+                }
+                Text(
+                    text = "Page ${uiState.selectedPageIndex + 1} / $totalPages",
+                    style = MaterialTheme.typography.labelLarge
+                )
+                IconButton(
+                    onClick = { onSelectPage(uiState.selectedPageIndex + 1) },
+                    enabled = uiState.selectedPageIndex < totalPages - 1,
+                    modifier = Modifier.testTag("next_page_button")
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.NavigateNext, contentDescription = "Next page")
+                }
+            }
+
+            FilterChip(
+                selected = uiState.isManualDrawMode,
+                onClick = onToggleManualDraw,
+                modifier = Modifier.testTag("manual_draw_toggle"),
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (uiState.isManualDrawMode) Icons.Rounded.Close else Icons.Rounded.AddBox,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                },
+                label = { Text(if (uiState.isManualDrawMode) "Done Drawing" else "Draw Box") }
+            )
+        }
+
+        PdfPagePreviewCanvas(
+            bitmap = uiState.previewBitmap,
+            isLoading = uiState.isLoadingPreview,
+            pageDetections = pageDetections,
+            isDrawMode = uiState.isManualDrawMode,
+            onToggleDetection = onToggleDetection,
+            onAddManualRect = onAddManualRect,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        )
+
+        Text(
+            text = if (uiState.isManualDrawMode) {
+                "Manual Mode: drag across any photo, signature, or missed text to add a black redaction box."
+            } else {
+                "Tap any colored box to toggle selection. Pinch to zoom. ${pageDetections.count { it.isSelected }} active on this page."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun ReviewDetectionsListPane(
+    uiState: MainUiState,
+    filteredList: List<PiiDetection>,
+    onSetCategoryFilter: (PiiCategory?) -> Unit,
+    onSetCategorySelection: (PiiCategory, Boolean) -> Unit,
+    onSetAllSelection: (Boolean) -> Unit,
+    onToggleDetection: (String) -> Unit,
+    onJumpToPage: (Int) -> Unit,
+    onRemoveDetection: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FilterChip(
+                selected = uiState.activeCategoryFilter == null,
+                onClick = { onSetCategoryFilter(null) },
+                label = { Text("All (${uiState.detections.size})") }
+            )
+            PiiCategory.entries.forEach { cat ->
+                val count = uiState.detections.count { it.category == cat }
+                if (count > 0) {
+                    FilterChip(
+                        selected = uiState.activeCategoryFilter == cat,
+                        onClick = {
+                            onSetCategoryFilter(if (uiState.activeCategoryFilter == cat) null else cat)
+                        },
+                        label = { Text("${cat.shortName} ($count)") }
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val activeCat = uiState.activeCategoryFilter
+            OutlinedButton(
+                onClick = {
+                    if (activeCat == null) onSetAllSelection(true)
+                    else onSetCategorySelection(activeCat, true)
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(if (activeCat == null) "Select All" else "Select ${activeCat.shortName}", maxLines = 1)
+            }
+            OutlinedButton(
+                onClick = {
+                    if (activeCat == null) onSetAllSelection(false)
+                    else onSetCategorySelection(activeCat, false)
+                },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(10.dp)
+            ) {
+                Text(if (activeCat == null) "Deselect All" else "Clear ${activeCat.shortName}", maxLines = 1)
+            }
+        }
+
+        if (filteredList.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No detections in this category. Use Draw Box or Add Manual Term to mark regions manually.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
+            LazyColumn(
+                contentPadding = PaddingValues(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxSize()
+            ) {
+                items(filteredList, key = { it.id }) { det ->
+                    DetectionItemCard(
+                        detection = det,
+                        masked = uiState.settings.maskTextInReview,
+                        onToggle = { onToggleDetection(det.id) },
+                        onJumpToPage = { onJumpToPage(det.pageIndex) },
+                        onRemove = { onRemoveDetection(det.id) }
+                    )
+                }
+            }
+        }
     }
 }
 

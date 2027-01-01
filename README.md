@@ -1,6 +1,11 @@
 # PDF Privacy Protector
 
-**100% offline** native Android application built with **Kotlin, Jetpack Compose, and Material 3** for automatic PII detection, manual review, irreversible pixel-burned PDF redaction, metadata sanitization, and automated post-redaction verification.
+**100% offline** privacy toolkit available in **two ready-to-use editions** inside this repository:
+
+1. **PC Desktop Edition (`pc_app/`) — Recommended for Windows / macOS / Linux**:
+   Standalone offline desktop app (Python Tkinter GUI + PyMuPDF + Pillow, optional Tesseract OCR & PyInstaller `.exe` builder). See [`pc_app/PC_SETUP_GUIDE.md`](pc_app/PC_SETUP_GUIDE.md).
+2. **Android & Adaptive Wide-Screen Edition (`app/`)**:
+   Native Kotlin, Jetpack Compose, and Material 3 app with **Split-Pane Redaction Studio** on PC/ChromeOS/tablets (`>= 840dp`) and tabbed review on phones.
 
 ## Privacy & Security Guarantees
 

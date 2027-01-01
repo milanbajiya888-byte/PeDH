@@ -1,0 +1,6 @@
+# Required offline PDF & rendering libraries
+PyMuPDF>=1.24.0
+Pillow>=10.3.0
+
+# Optional: uncomment for local offline OCR on scanned PDFs (also install Tesseract on PC)
+# pytesseract>=0.3.10
